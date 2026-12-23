@@ -1,14 +1,15 @@
+
 """Core data models for EnvShield."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 
-class Severity(str, Enum):
+class Severity(StrEnum):
     """Severity level for a diagnostic finding."""
 
     INFO = "info"
@@ -45,9 +46,15 @@ class EnvDocument:
     def duplicate_keys(self) -> dict[str, list[int]]:
         """Return keys that appear more than once with their line numbers."""
         seen: dict[str, list[int]] = {}
+
         for entry in self.entries:
             seen.setdefault(entry.key, []).append(entry.line_number)
-        return {k: lines for k, lines in seen.items() if len(lines) > 1}
+
+        return {
+            key: lines
+            for key, lines in seen.items()
+            if len(lines) > 1
+        }
 
 
 @dataclass(frozen=True)
@@ -113,11 +120,19 @@ class Report:
 
     @property
     def errors(self) -> list[Finding]:
-        return [f for f in self.findings if f.severity == Severity.ERROR]
+        return [
+            finding
+            for finding in self.findings
+            if finding.severity == Severity.ERROR
+        ]
 
     @property
     def warnings(self) -> list[Finding]:
-        return [f for f in self.findings if f.severity == Severity.WARNING]
+        return [
+            finding
+            for finding in self.findings
+            if finding.severity == Severity.WARNING
+        ]
 
     @property
     def is_valid(self) -> bool:
@@ -125,7 +140,10 @@ class Report:
 
     def merge(self, other: Report) -> Report:
         """Return a new Report combining findings from self and other."""
-        return Report(source=self.source, findings=[*self.findings, *other.findings])
+        return Report(
+            source=self.source,
+            findings=[*self.findings, *other.findings],
+        )
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize report to a JSON-compatible dictionary."""
@@ -134,7 +152,10 @@ class Report:
             "valid": self.is_valid,
             "error_count": len(self.errors),
             "warning_count": len(self.warnings),
-            "findings": [f.to_dict() for f in self.findings],
+            "findings": [
+                finding.to_dict()
+                for finding in self.findings
+            ],
         }
 
 
@@ -151,9 +172,14 @@ class DiffResult:
 
     @property
     def has_drift(self) -> bool:
-        return bool(self.missing_in_right or self.extra_in_right or self.changed_keys)
+        return bool(
+            self.missing_in_right
+            or self.extra_in_right
+            or self.changed_keys
+        )
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize diff result to a dictionary."""
         return {
             "left": self.left_source,
             "right": self.right_source,
@@ -165,20 +191,30 @@ class DiffResult:
         }
 
 
-def resolve_safe_path(path: str | Path, base_dir: Path | None = None) -> Path:
+def resolve_safe_path(
+    path: str | Path,
+    base_dir: Path | None = None,
+) -> Path:
     """Validate and resolve a file path against optional base directory confinement."""
+
     raw = Path(path)
+
     if "\x00" in str(path):
         raise ValueError("Path contains null byte.")
+
     resolved = raw.resolve(strict=False)
+
     if base_dir is not None:
         base_resolved = base_dir.resolve(strict=False)
+
         try:
             resolved.relative_to(base_resolved)
         except ValueError as exc:
             from envshield.exceptions import SecurityPathError
 
             raise SecurityPathError(
-                f"Path '{path}' escapes allowed base directory '{base_resolved}'."
+                f"Path '{path}' escapes allowed base directory "
+                f"'{base_resolved}'."
             ) from exc
+
     return resolved

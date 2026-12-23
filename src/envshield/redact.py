@@ -15,10 +15,13 @@ def redact_env(
 ) -> str:
     """Render a .env document with sensitive values redacted."""
     lines: list[str] = []
+
     for entry in document.entries:
-        if redact_all or is_sensitive_key(entry.key, schema):
-            value = placeholder
-        else:
-            value = entry.value
+        value = (
+            placeholder
+            if redact_all or is_sensitive_key(entry.key, schema)
+            else entry.value
+        )
         lines.append(f"{entry.key}={value}")
+
     return "\n".join(lines) + ("\n" if lines else "")
